@@ -1,11 +1,12 @@
 import { Formik, Form, Field, ErrorMessage as FormikError } from 'formik';
 import * as Yup from 'yup';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { createNote } from '../../services/noteService';
 import type { CreateNotePayload } from '../../services/noteService';
 import styles from './NoteForm.module.css';
 
 interface NoteFormProps {
-  onSubmit: (values: CreateNotePayload) => void;
-  onCancel: () => void;
+  onClose: () => void;
 }
 
 const validationSchema = Yup.object({
@@ -25,14 +26,25 @@ const initialValues: CreateNotePayload = {
   tag: 'Todo',
 };
 
-export default function NoteForm({ onSubmit, onCancel }: NoteFormProps) {
+export default function NoteForm({ onClose }: NoteFormProps) {
+  const queryClient = useQueryClient();
+
+  const mutation = useMutation({
+    mutationFn: (note: CreateNotePayload) => createNote(note),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
+      onClose();
+    },
+  });
+
   return (
     <Formik
       initialValues={initialValues}
       validationSchema={validationSchema}
       onSubmit={(values, { setSubmitting }) => {
-        onSubmit(values);
-        setSubmitting(false);
+        mutation.mutate(values, {
+          onSettled: () => setSubmitting(false),
+        });
       }}
     >
       {({ isSubmitting }) => (
@@ -68,7 +80,7 @@ export default function NoteForm({ onSubmit, onCancel }: NoteFormProps) {
           </div>
 
           <div className={styles.actions}>
-            <button type="button" className={styles.cancelButton} onClick={onCancel}>
+            <button type="button" className={styles.cancelButton} onClick={onClose}>
               Cancel
             </button>
             <button
